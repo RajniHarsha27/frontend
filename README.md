@@ -1,36 +1,78 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Databricks Pipeline Dashboard
 
-## Getting Started
+Enterprise dashboard for triggering and monitoring Databricks pipeline runs. Built with Next.js 15 (App Router), TypeScript, Tailwind CSS, and Auth.js (Microsoft Entra ID).
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Next.js 15 (App Router) + TypeScript
+- Tailwind CSS v4 (class-based dark mode)
+- Auth.js v5 with the Microsoft Entra ID provider
+- Axios for the backend API client
+- TanStack React Query for data fetching/caching
+- React Hook Form + Zod (form validation)
+- react-hot-toast for notifications
+
+## Setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Register an app in Microsoft Entra ID (Azure AD):
+   - Redirect URI: `http://localhost:3000/api/auth/callback/microsoft-entra-id`
+   - Create a client secret
+   - Note the Application (client) ID, client secret, and Directory (tenant) ID
+
+3. Copy `.env.local.example` to `.env.local` and fill in:
+
+   ```bash
+   AZURE_AD_CLIENT_ID=
+   AZURE_AD_CLIENT_SECRET=
+   AZURE_AD_TENANT_ID=
+
+   NEXTAUTH_SECRET=   # generate with: openssl rand -base64 32
+   NEXTAUTH_URL=http://localhost:3000
+
+   NEXT_PUBLIC_API_URL=http://localhost:8000
+   ```
+
+4. Run the dev server:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open [http://localhost:3000](http://localhost:3000).
+
+## Project Structure
+
+```
+src/
+├── app/                  # Routes (App Router)
+│   ├── page.tsx          # Login page ("/")
+│   ├── (protected)/      # Auth-gated routes (layout adds Navbar/Sidebar)
+│   │   ├── dashboard/
+│   │   └── history/
+│   │       └── [runId]/
+│   └── api/auth/[...nextauth]/route.ts
+├── components/           # Reusable, generic UI components
+├── features/              # Feature-specific components (auth, pipeline)
+├── services/              # Axios client + API service functions
+├── hooks/                 # React Query hooks, useAuth
+├── lib/                   # Auth.js config, utils
+├── providers/             # Session/Query/Theme providers
+└── types/                  # Shared TypeScript types
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Backend API contract
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The dashboard expects a backend running at `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`) exposing:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `POST /api/pipeline/run` — trigger a new pipeline run
+- `GET /api/pipeline/history` — list pipeline runs
+- `GET /api/pipeline/{runId}` — run metadata
+- `GET /api/pipeline/{runId}/logs` — run logs
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+All requests are sent with `Authorization: Bearer <id_token>` using the Microsoft Entra ID OIDC ID token from the signed-in session. The backend validates the token's issuer (tenant) and audience (this app's own client ID, since no custom API scope is used) and reads user claims (`oid`, `email`, `name`) directly from it.
